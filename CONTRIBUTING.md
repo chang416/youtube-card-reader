@@ -76,3 +76,7 @@ prompts.
   in the codebase's existing voice — explain *why*, not *what*.
 - JavaScript: no formatter is enforced; match the surrounding file.
 - Commit messages: plain imperative ("Add DeepSeek provider").
+
+## Automated review
+
+Every pull request runs the test suite. When the maintainer has configured `OPENAI_API_KEY`, [Codex](https://github.com/openai/codex-action) also does a first-pass review using the rules in `AGENTS.md` and posts it as a PR comment. A maintainer still makes the final call.
