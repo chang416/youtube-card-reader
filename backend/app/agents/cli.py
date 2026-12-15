@@ -73,6 +73,19 @@ CLIS: dict[str, dict] = {
 _EXTRA_PATHS = (
     "~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin",
     "~/.npm-global/bin", "~/.bun/bin", "~/.volta/bin", "~/bin",
+) if os.name != "nt" else (
+    # Windows：npm 全域安裝的 .cmd 在 %APPDATA%\npm，其他常見位置一併補上
+    "%APPDATA%\\npm", "%LOCALAPPDATA%\\Volta\\bin", "~/.bun/bin", "~/.local/bin",
+)
+
+# Windows 的子行程少了這些會直接起不來：沒有 SYSTEMROOT 時 Node（Codex CLI）
+# 初始化就崩潰（exit 134）；沒有 APPDATA／USERPROFILE 找不到 npm 全域套件與 CLI 的登入檔。
+_WINDOWS_KEEP = (
+    "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT",
+    "USERPROFILE", "USERNAME", "USERDOMAIN", "HOMEDRIVE", "HOMEPATH",
+    "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)",
+    "PROGRAMW6432", "COMMONPROGRAMFILES", "TEMP", "TMP",
+    "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "OS",
 )
 
 
@@ -128,7 +141,7 @@ def auth(name: str) -> str:
 def search_path() -> str:
     """組出用來找 CLI 的 PATH（系統 PATH ＋ 常見安裝位置，去重保序）。"""
     parts = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
-    parts += [str(Path(p).expanduser()) for p in _EXTRA_PATHS]
+    parts += [str(Path(os.path.expandvars(p)).expanduser()) for p in _EXTRA_PATHS]
     seen, out = set(), []
     for p in parts:
         if p and p not in seen:
@@ -144,8 +157,11 @@ def clean_env() -> dict[str, str]:
     LANG／TMPDIR 影響輸出編碼與暫存位置。刻意**不**繼承 CLAUDECODE／CLAUDE_CODE_*／
     ANTHROPIC_*／OPENAI_*——那些會讓子行程連到錯的端點或用錯憑證。
     """
-    keep = ("HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TMPDIR")
-    env = {k: v for k, v in os.environ.items() if k in keep}
+    keep = {"HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TMPDIR"}
+    if os.name == "nt":
+        keep |= set(_WINDOWS_KEEP)
+    # Windows 的環境變數名稱不分大小寫，一律用大寫比對
+    env = {k: v for k, v in os.environ.items() if k.upper() in keep}
     env["PATH"] = search_path()
     env.setdefault("TERM", "dumb")      # 關掉互動式 CLI 的花俏輸出，讓串流好解析
     return env

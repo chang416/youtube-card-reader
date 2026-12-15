@@ -106,8 +106,13 @@ def test_clean_env_drops_agent_vars_but_keeps_identity():
         env = agent_cli.clean_env()
         for leaked in dirty:
             assert leaked not in env, f"{leaked} 不該傳給子行程"
-        for required in ("HOME", "USER", "LOGNAME"):
-            assert env.get(required), f"{required} 必須帶給子行程（Keychain 要用）"
+        if os.name == "nt":
+            # Windows：少了這些，Node 寫的 CLI（Codex）會在初始化時崩潰或找不到登入檔
+            for required in ("SYSTEMROOT", "USERPROFILE", "APPDATA", "PATHEXT"):
+                assert env.get(required), f"{required} 必須帶給子行程"
+        else:
+            for required in ("HOME", "USER", "LOGNAME"):
+                assert env.get(required), f"{required} 必須帶給子行程（Keychain 要用）"
         assert env["PATH"] and "PATH" in env
     finally:
         for k, v in saved.items():
@@ -117,10 +122,22 @@ def test_clean_env_drops_agent_vars_but_keeps_identity():
                 os.environ[k] = v
 
 
+def test_clean_env_can_launch_a_child_process():
+    """子行程拿到 clean_env() 之後要真的跑得起來（Windows 曾因缺 SYSTEMROOT 崩潰）。"""
+    import subprocess
+    import sys
+    out = subprocess.run([sys.executable, "-c", "import os, socket; print('ok')"],
+                         capture_output=True, text=True, timeout=30, env=agent_cli.clean_env())
+    assert out.returncode == 0 and out.stdout.strip() == "ok", out.stderr
+
+
 def test_search_path_includes_common_install_dirs():
     path = agent_cli.search_path().split(os.pathsep)
     assert str(Path("~/.local/bin").expanduser()) in path
-    assert "/opt/homebrew/bin" in path
+    if os.name == "nt":
+        assert str(Path(os.path.expandvars("%APPDATA%\\npm"))) in path
+    else:
+        assert "/opt/homebrew/bin" in path
     assert len(path) == len(set(path)), "PATH 不該有重複項"
 
 

@@ -5,9 +5,10 @@ Thanks for taking a look. This is a small project — issues and PRs are both we
 ## Getting set up
 
 ```bash
-git clone https://github.com/<you>/youtube-card-reader.git
+git clone https://github.com/chang416/youtube-card-reader.git
 cd youtube-card-reader
 ./scripts/start.sh          # installs everything on first run, then starts both servers
+                            # Windows: double-click start.bat
 ```
 
 Backend runs on `127.0.0.1:8420`, frontend on `127.0.0.1:15273`. Override with
@@ -26,12 +27,15 @@ No test needs the network or an API key — everything external is injected.
 
 ```bash
 cd backend
-./.venv/bin/python tests/test_deepsrt.py
-./.venv/bin/python tests/test_progress_stream.py
-./.venv/bin/python tests/test_providers.py
+./.venv/bin/python -m pytest tests        # Windows: .venv\Scripts\python -m pytest tests
 ```
 
-They are also pytest-compatible (`pytest tests`) and run in CI on every push.
+Each file also runs on its own (`python tests/test_deepsrt.py`). CI runs the
+suite on Linux and Windows on every push, and builds the frontend.
+
+Anything that starts a subprocess (the Codex CLI / Claude Code integration in
+`backend/app/agents/cli.py`) must work on Windows too: Windows children need
+variables such as `SYSTEMROOT` and `APPDATA` that Unix code tends to strip.
 
 ## Adding an AI engine
 
